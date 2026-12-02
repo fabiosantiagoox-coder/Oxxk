@@ -1,9 +1,22 @@
 {
   "name": "Conferente de Mercadorias",
   "short_name": "Conferente",
+  "description": "Aplicativo para conferência de mercadorias, leitura de códigos de barras e controle das quantidades recebidas.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f4f5f7",
   "theme_color": "#c8102e",
-  "lang": "pt-BR"
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
