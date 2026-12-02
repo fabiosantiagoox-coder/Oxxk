@@ -1,0 +1,28 @@
+CONFERENTE DE MERCADORIAS — versão inicial
+
+O que esta versão já faz:
+- cadastro manual de produto, código de barras e quantidade prevista;
+- importação de ficha em CSV;
+- leitura pela câmera quando o navegador oferece BarcodeDetector;
+- contagem de uma unidade por leitura;
+- identificação de faltas, conferidos e sobras;
+- exportação de relatório CSV;
+- gravação local dos dados no navegador.
+
+Limitações importantes:
+- ainda NÃO faz OCR automático das fotos ou PDF da ficha de carga;
+- a leitura pela câmera depende de navegador compatível e acesso via HTTPS;
+- este pacote NÃO é APK. É um projeto de PWA (aplicativo web instalável).
+
+Como testar:
+1. Hospede os arquivos em um endereço HTTPS (por exemplo, um serviço de hospedagem estática).
+2. Abra o endereço no Chrome do Android.
+3. Permita o uso da câmera.
+4. No menu do Chrome, escolha "Instalar app" ou "Adicionar à tela inicial", se disponível.
+5. Cadastre alguns produtos ou importe um CSV e teste a leitura.
+
+Formato do CSV:
+codigo,produto,quantidade
+7890000000011,Refrigerante 2L,12
+
+Atenção: cada bip soma 1 unidade. Para caixa com várias unidades, será necessário cadastrar o código da caixa e o fator de embalagem em uma próxima versão, ou conferir as unidades individualmente.

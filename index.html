@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Conferente de Mercadorias</title>
+<style>
+:root{--red:#c8102e;--bg:#f4f5f7;--ink:#20242a;--muted:#68717d;--line:#e1e4e8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--red);color:#fff;padding:18px 16px 16px}header h1{font-size:21px;margin:0 0 4px}header p{margin:0;font-size:13px;opacity:.9}
+main{max-width:760px;margin:auto;padding:14px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px;margin:0 0 13px;box-shadow:0 2px 8px #00000008}
+h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+button,.filebtn{border:0;border-radius:10px;background:var(--red);color:white;padding:12px 14px;font-weight:650;font-size:14px;cursor:pointer;text-align:center}
+button.secondary,.filebtn.secondary{background:#eef0f3;color:#242a31}button.dark{background:#252a31}
+input,select{width:100%;padding:11px;border:1px solid #ccd2d9;border-radius:9px;font-size:15px;margin:5px 0 9px;background:#fff}
+label{font-size:13px;font-weight:650;display:block;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#f6f7f9;border-radius:10px;padding:10px;text-align:center}.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:var(--muted)}
+#video{width:100%;max-height:310px;object-fit:cover;background:#111;border-radius:10px;display:none}
+#scanStatus{font-size:13px;margin-top:8px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:650}
+.pill{display:inline-block;border-radius:20px;padding:3px 8px;font-size:11px;background:#eef0f3}.ok{background:#e4f5e9;color:#176b35}.bad{background:#fff0d9;color:#8a5100}.extra{background:#ffe7e9;color:#a20c23}
+.item-actions button{padding:5px 9px;margin:1px;font-size:12px}
+.note{background:#fff8e7;border:1px solid #f1dfad;border-radius:10px;padding:10px;font-size:12px;color:#6b531a}
+.hidden{display:none!important}
+@media(max-width:430px){.stats{grid-template-columns:repeat(3,1fr)}table{font-size:12px}th,td{padding:7px 3px}}
+</style>
+</head>
+<body>
+<header><h1>Conferente de Mercadorias</h1><p>Recebimento • leitura de código de barras • controle de faltas e sobras</p></header>
+<main>
+<section class="card">
+<h2>1. Identificação da entrega</h2>
+<label>Nome ou número da entrega</label><input id="delivery" placeholder="Ex.: Entrega de 02/12">
+<div class="stats">
+ <div class="stat"><b id="totalExpected">0</b><span>Unidades previstas</span></div>
+ <div class="stat"><b id="totalCounted">0</b><span>Unidades bipadas</span></div>
+ <div class="stat"><b id="pending">0</b><span>Unidades pendentes</span></div>
+</div>
+</section>
+
+<section class="card">
+<h2>2. Carregar a ficha de carga</h2>
+<p class="muted">Importe uma planilha CSV com as colunas: código, produto e quantidade. Também é possível cadastrar os itens manualmente.</p>
+<label>Importar arquivo CSV</label><input id="csvFile" type="file" accept=".csv,text/csv">
+<div class="row"><button class="secondary" id="sample">Baixar modelo CSV</button><button class="secondary" id="clear">Limpar entrega</button></div>
+<div class="note" style="margin-top:10px">A leitura automática de foto/PDF da ficha ainda não está incluída nesta versão. Não queremos inventar códigos ou quantidades: a ficha precisa ser convertida/revisada antes da conferência.</div>
+</section>
+
+<section class="card">
+<h2>3. Cadastrar produto</h2>
+<div class="row"><div><label>Código de barras</label><input id="code" inputmode="numeric" placeholder="Bipe ou digite o código"></div><div><label>Quantidade prevista</label><input id="expected" type="number" min="0" value="1"></div></div>
+<label>Descrição do produto</label><input id="name" placeholder="Ex.: Refrigerante 2 L">
+<button id="add">Adicionar produto à ficha</button>
+</section>
+
+<section class="card">
+<h2>4. Conferir bipando</h2>
+<p class="muted">Aponte a câmera para o código de barras. Cada leitura soma uma unidade.</p>
+<div class="row"><button id="start">Abrir câmera e bipar</button><button class="secondary" id="stop">Parar câmera</button></div>
+<video id="video" playsinline muted></video>
+<div id="scanStatus">Câmera ainda não iniciada. Se o navegador não oferecer leitura nativa, use um leitor Bluetooth ou digite o código no campo abaixo.</div>
+<label>Digitar código manualmente</label><div class="row"><input id="manualCode" inputmode="numeric" placeholder="Código de barras"><button id="manualAdd">Somar 1</button></div>
+</section>
+
+<section class="card">
+<h2>5. Produtos da entrega</h2>
+<div class="row"><input id="filter" placeholder="Buscar por nome ou código"><button class="secondary" id="export">Exportar relatório CSV</button></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Produto / código</th><th>Prev.</th><th>Receb.</th><th>Situação</th><th></th></tr></thead><tbody id="items"><tr><td colspan="5" class="muted">Nenhum produto cadastrado.</td></tr></tbody></table></div>
+</section>
+<section class="card">
+<h2>Resumo da conferência</h2><div id="summary" class="muted">Cadastre ou importe os produtos para começar.</div>
+</section>
+<p class="muted" style="text-align:center">Os dados ficam salvos neste aparelho enquanto o armazenamento do navegador não for apagado. Exporte o CSV ao terminar.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let products=JSON.parse(localStorage.getItem('conf_products')||'[]');
+let stream=null, detector=null, scanning=false, lastCode='', lastAt=0;
+function save(){localStorage.setItem('conf_products',JSON.stringify(products));localStorage.setItem('conf_delivery',$('delivery').value);render()}
+$('delivery').value=localStorage.getItem('conf_delivery')||'';
+function totals(){return products.reduce((a,p)=>({expected:a.expected+p.expected,counted:a.counted+p.counted}),{expected:0,counted:0})}
+function status(p){if(p.counted<p.expected)return ['Pendente','bad'];if(p.counted===p.expected)return ['Conferido','ok'];return ['Sobra','extra']}
+function render(){
+ const t=totals();$('totalExpected').textContent=t.expected;$('totalCounted').textContent=t.counted;$('pending').textContent=Math.max(0,t.expected-t.counted);
+ const q=$('filter').value.toLowerCase();const list=products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q));
+ $('items').innerHTML=list.length?list.map(p=>{let [s,c]=status(p);return `<tr><td><b>${esc(p.name)}</b><br><span class="muted">${esc(p.code)}</span></td><td>${p.expected}</td><td>${p.counted}</td><td><span class="pill ${c}">${s}</span></td><td class="item-actions"><button class="secondary" data-minus="${p.code}">−</button><button data-plus="${p.code}">+</button></td></tr>`}).join(''):'<tr><td colspan="5" class="muted">Nenhum produto encontrado.</td></tr>';
+ const missing=products.filter(p=>p.counted<p.expected).length, extra=products.filter(p=>p.counted>p.expected).length, done=products.filter(p=>p.counted===p.expected).length;
+ $('summary').textContent=`${done} produtos na quantidade exata; ${missing} com quantidade pendente; ${extra} com sobra. Total: ${t.counted} de ${t.expected} unidades previstas.`;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function addProduct(code,name,expected=1){code=String(code).trim();if(!code)return alert('Informe o código de barras.');let p=products.find(x=>x.code===code);if(p){p.name=name||p.name;p.expected=Number(expected)||p.expected}else products.push({code,name:name||'Produto sem descrição',expected:Number(expected)||0,counted:0});save()}
+function count(code){let p=products.find(x=>x.code===String(code).trim());if(!p){if(confirm('Esse código não está na ficha. Deseja cadastrá-lo como produto não previsto?')){products.push({code:String(code).trim(),name:'Produto não previsto',expected:0,counted:1});save()}else return}else{p.counted++;save()}}
+$('add').onclick=()=>{addProduct($('code').value,$('name').value,$('expected').value);$('code').value='';$('name').value='';$('expected').value=1};
+$('manualAdd').onclick=()=>{count($('manualCode').value);$('manualCode').value=''};
+$('manualCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('manualAdd').click()});
+$('delivery').onchange=()=>save();$('filter').oninput=render;
+$('items').onclick=e=>{let plus=e.target.dataset.plus,minus=e.target.dataset.minus;if(plus)count(plus);if(minus){let p=products.find(x=>x.code===minus);if(p&&p.counted>0){p.counted--;save()}}};
+$('clear').onclick=()=>{if(confirm('Apagar os produtos e contagens desta entrega?')){products=[];save()}};
+$('csvFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;let txt=await f.text();let lines=txt.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());let sep=(lines[0].includes(';')?';':',');let rows=lines.slice(1);let n=0;for(let line of rows){let cols=line.split(sep).map(x=>x.trim().replace(/^"|"$/g,''));if(cols.length>=3&&cols[0]){addProduct(cols[0],cols[1],parseInt(cols[2],10)||0);n++}}alert(`${n} linhas importadas. Confira os dados antes de iniciar.`);e.target.value=''};
+$('sample').onclick=()=>download('modelo_ficha_carga.csv','codigo,produto,quantidade\\n7890000000011,Produto exemplo 1,12\\n7890000000028,Produto exemplo 2,6');
+$('export').onclick=()=>{let rows=[['codigo','produto','previsto','recebido','diferenca','situacao'],...products.map(p=>[p.code,p.name,p.expected,p.counted,p.counted-p.expected,p.counted<p.expected?'FALTA':p.counted>p.expected?'SOBRA':'OK'])];download('relatorio_conferencia.csv',rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'))};
+function download(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+async function startCamera(){
+ if(!('BarcodeDetector'in window)){ $('scanStatus').textContent='Este navegador não oferece leitor de código de barras nativo. Use a digitação ou um leitor Bluetooth.';return}
+ try{
+  detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf']});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  $('video').srcObject=stream;$('video').style.display='block';await $('video').play();scanning=true;$('scanStatus').textContent='Câmera ativa. Centralize um código de barras na imagem.';
+  scanLoop();
+ }catch(err){$('scanStatus').textContent='Não foi possível abrir a câmera. Use HTTPS, permita o acesso à câmera e tente novamente. ('+err.message+')'}
+}
+async function scanLoop(){if(!scanning)return;try{let codes=await detector.detect($('video'));if(codes.length){let v=codes[0].rawValue,now=Date.now();if(v!==lastCode||now-lastAt>1200){lastCode=v;lastAt=now;count(v);$('scanStatus').textContent='Última leitura: '+v+' — 1 unidade somada.'}}}catch(e){}requestAnimationFrame(scanLoop)}
+function stopCamera(){scanning=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').style.display='none';$('scanStatus').textContent='Câmera parada.'}
+$('start').onclick=startCamera;$('stop').onclick=stopCamera;
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>
